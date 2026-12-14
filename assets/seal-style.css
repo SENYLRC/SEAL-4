@@ -934,6 +934,11 @@ body input#datepicker_lp:focus {
 /* In a narrow table column the badge wraps instead of spilling past the cell ("Reminder Sent" on All Requests). */
 :is(.rh-table, .seal-table) td .status-badge { white-space: normal; max-width: 100%; box-sizing: border-box; overflow-wrap: break-word; line-height: 1.25; }
 .rh-table td.status-cell .seal-resend-link { margin-top: 6px; }
+.rh-table td.status-cell .seal-delete-link { margin-top: 6px; }
+.rh-table td.status-cell .seal-delete-link a { color: #b82e2e; }
+.seal-delete-summary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 12px 0 16px; }
+.seal-delete-summary dt { font-weight: 600; }
+.seal-delete-summary dd { margin: 0; }
 
 /* ── Request History "Limit Results" filter card ── */
 .seal-limit-form .section-card h4 {
