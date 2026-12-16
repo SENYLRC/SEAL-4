@@ -8,9 +8,12 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 class SEAL_Page_allrequests extends SEAL_Page_Base {
     /**
      * Entry point: SEAL_Router calls this to print the page into the theme's content area. Every request in the
-     * service with filters, status badges, notes and a Resend link per request.
+     * service with filters, status badges, notes and Resend / Delete links per request.
+     * ?action=delete&idx=N asks to confirm deleting one request (see render_delete()).
      */
     public function render(): void {
+        if ( $this->req_str( 'action' ) === 'delete' ) { $this->render_delete(); return; }
+
         $db       = SEAL_DB::get();
         $stat_tbl = SEAL_DB::$sealSTAT;
         $lib_tbl  = SEAL_DB::$sealLIB;
@@ -66,6 +69,10 @@ class SEAL_Page_allrequests extends SEAL_Page_Base {
         $rows = $db->query( $data_sql );
 
         $self     = esc_url( home_url('/allrequests') );
+        // Current filters and page, carried to the delete confirmation so Cancel / Back return to this view.
+        $qs = array_filter(['filter_startdate'=>$sd,'filter_enddate'=>$ed,'filter_system'=>$system,
+                            'filter_title'=>$title,'filter_illnum'=>$illnum,'filter_lender'=>$lender,
+                            'filter_borrower'=>$borrow,'filter_status'=>$status,'filter_numresults'=>$numres]);
         $sys_name = esc_html( seal_config('system_name') );
         $systems  = SEAL_Functions::system_options();
         $nofill_map = ['0'=>'Not specified','20'=>'In Use','21'=>'Lost','22'=>'Non-Circulating',
@@ -191,6 +198,7 @@ class SEAL_Page_allrequests extends SEAL_Page_Base {
                     <?php if ( $fill_raw !== '1' && $fill_raw !== '0' ): // answered (filled / not filled): nothing to resend ?>
                     <div class='seal-resend-link'><a href="<?php echo esc_url( add_query_arg( 'num', $r['illNUB'], home_url( '/resend' ) ) ); ?>">Resend<span class="seal-sr-only"> <?php echo esc_html($r['illNUB']); ?></span></a></div>
                     <?php endif; ?>
+                    <div class='seal-delete-link'><a href="<?php echo esc_url( add_query_arg( $qs + [ 'pg' => $pg, 'action' => 'delete', 'idx' => (int) $r['index'] ], home_url( '/allrequests' ) ) ); ?>">Delete<span class="seal-sr-only"> <?php echo esc_html($r['illNUB']); ?></span></a></div>
                 </td>
             </tr>
             <?php
@@ -235,11 +243,7 @@ class SEAL_Page_allrequests extends SEAL_Page_Base {
         </table>
         </div>
 
-        <?php if ( $numres !== 'all' && $total_pages > 1 ):
-            $qs = array_filter(['filter_startdate'=>$sd,'filter_enddate'=>$ed,'filter_system'=>$system,
-                                'filter_title'=>$title,'filter_illnum'=>$illnum,'filter_lender'=>$lender,
-                                'filter_borrower'=>$borrow,'filter_status'=>$status,'filter_numresults'=>$numres]);
-        ?>
+        <?php if ( $numres !== 'all' && $total_pages > 1 ): ?>
         <div style='margin-top:12px;display:flex;gap:8px;align-items:center;'>
             <?php if ($pg>1): $pqs=$qs; $pqs['pg']=$pg-1; ?>
             <a href='<?php echo esc_url(add_query_arg($pqs,$self)); ?>' class='btn-secondary'>← Previous</a>
@@ -254,5 +258,82 @@ class SEAL_Page_allrequests extends SEAL_Page_Base {
         </div>
         <?php
         $this->datepicker_js('#fsd, #fed');
+    }
+
+    /**
+     * Asks the ILL Admin to confirm, then permanently deletes one request (its STATS row, picked by the `index`
+     * primary key, and its automatic-fallback rota row if it has one). GET shows the confirmation; the delete
+     * happens only on a POST with a valid nonce. Cancel and Back return to the list with the same filters.
+     */
+    private function render_delete(): void {
+        $stat_tbl = SEAL_DB::$sealSTAT;
+        $idx      = $this->req_int( 'idx', 0 );
+
+        // The list view's filters / page, so the way back lands where the admin was.
+        $keep = [];
+        foreach ( [ 'filter_startdate', 'filter_enddate', 'filter_system', 'filter_title', 'filter_illnum', 'filter_lender',
+                    'filter_borrower', 'filter_status', 'filter_numresults', 'pg' ] as $k ) {
+            $v = $this->req_str( $k );
+            if ( $v !== '' ) { $keep[ $k ] = $v; }
+        }
+        $back = esc_url( add_query_arg( $keep, home_url( '/allrequests' ) ) );
+
+        $q   = $idx > 0 ? SEAL_DB::query( "SELECT `index`, `illNUB`, `Title`, `Author`, `Requester person`, `Requester lib`, `Destination`, `Timestamp`
+                                          FROM %t WHERE `index`=%d LIMIT 1", $stat_tbl, $idx ) : false;
+        $row = ( $q && $q->num_rows ) ? $q->fetch_assoc() : null;
+
+        echo "<div class='adminlib-wrapper'><div class='adminlib-header'><h3>Delete Request</h3></div>";
+
+        if ( ! $row ) {
+            $this->alert( 'That request was not found. It may already have been deleted.', 'error' );
+            echo "<p><a href='{$back}' class='btn-secondary'>← Back to All Requests</a></p></div>";
+            return;
+        }
+        $illnub = (string) $row['illNUB'];
+
+        if ( $this->is_post() ) {
+            $this->verify_nonce( 'seal_allrequests_delete_' . $idx );
+            if ( ! isset( $_POST['confirm_delete'] ) ) { wp_safe_redirect( $back ); exit; }
+
+            $ok = SEAL_DB::query( 'DELETE FROM %t WHERE `index`=%d LIMIT 1', $stat_tbl, $idx );
+            if ( $ok && SEAL_DB::affected_rows() === 1 ) {
+                // Stop any automatic fallback still running for it (only if no other row shares the ILL number).
+                $rota = SEAL_Rota::table();
+                if ( $illnub !== '' && SEAL_DB::has_column( $rota, 'illNUB' ) ) {
+                    $left = SEAL_DB::query( 'SELECT 1 FROM %t WHERE `illNUB`=%s LIMIT 1', $stat_tbl, $illnub );
+                    if ( $left && ! $left->num_rows ) { SEAL_DB::query( 'DELETE FROM %t WHERE `illNUB`=%s', $rota, $illnub ); }
+                }
+                $this->alert( 'Request <strong>' . esc_html( $illnub ) . '</strong> was deleted.', 'success' );
+            } else {
+                $this->alert( 'The request could not be deleted. Please try again.', 'error' );
+            }
+            echo "<p><a href='{$back}' class='btn-secondary'>← Back to All Requests</a></p></div>";
+            return;
+        }
+
+        $lender = (string) $row['Destination'];
+        $lq     = SEAL_DB::query( 'SELECT `Name` FROM %t WHERE `loc`=%s LIMIT 1', SEAL_DB::$sealLIB, $lender );
+        if ( $lq && ( $lr = $lq->fetch_assoc() ) && ! empty( $lr['Name'] ) ) { $lender = (string) $lr['Name']; }
+        ?>
+        <div class='adminlib-panel'>
+            <h4>Confirm Deletion</h4>
+            <p>Are you sure you want to permanently delete this request? This action cannot be undone, and it will no longer
+               appear in any request history or statistics.</p>
+            <dl class='seal-delete-summary'>
+                <dt>ILL #</dt><dd><?php echo esc_html( $illnub ); ?></dd>
+                <dt>Title</dt><dd><?php echo esc_html( $row['Title'] ?? '' ); ?><?php if ( ! empty( $row['Author'] ) ): ?> — <em><?php echo esc_html( $row['Author'] ); ?></em><?php endif; ?></dd>
+                <dt>Borrower</dt><dd><?php echo esc_html( trim( ( $row['Requester person'] ?? '' ) . ', ' . ( $row['Requester lib'] ?? '' ), ', ' ) ); ?></dd>
+                <dt>Lender</dt><dd><?php echo esc_html( $lender ); ?></dd>
+                <dt>Requested</dt><dd><?php $ts = strtotime( (string) ( $row['Timestamp'] ?? '' ) ); echo esc_html( $ts ? date( 'Y/m/d', $ts ) : '' ); ?></dd>
+            </dl>
+            <form method='post' action='<?php echo esc_url( add_query_arg( $keep + [ 'action' => 'delete', 'idx' => $idx ], home_url( '/allrequests' ) ) ); ?>'>
+                <?php wp_nonce_field( 'seal_allrequests_delete_' . $idx, 'seal_nonce' ); ?>
+                <input type='hidden' name='confirm_delete' value='1'>
+                <button type='submit' class='btn-danger'>Yes, Delete Request</button>
+                &nbsp;<a href='<?php echo $back; ?>' class='btn-secondary'>Cancel</a>
+            </form>
+        </div>
+        </div>
+        <?php
     }
 }

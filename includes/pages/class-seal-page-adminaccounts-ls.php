@@ -78,10 +78,34 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
         return $row ? trim( (string) $row['Name'] ) : '';
     }
 
+    /**
+     * A user's additional LOC codes split into [ codes in this staff member's system, codes elsewhere ].
+     * Only the first list is shown and edited here; the second (set by an administrator) is kept on save.
+     */
+    private function split_extra_locs( int $uid ): array {
+        $mine = $other = [];
+        foreach ( $uid ? SEAL_Functions::extra_locs( $uid ) : [] as $c ) {
+            if ( $this->library_in_system( $c ) !== '' ) { $mine[] = $c; } else { $other[] = $c; }
+        }
+        return [ $mine, $other ];
+    }
+
+    /** Comma-separated LOC codes as a clean upper-case list: no spaces, blanks or repeats. */
+    private static function parse_locs( string $raw ): array {
+        $out = array_map( 'trim', explode( ',', strtoupper( preg_replace( '/\s+/', '', $raw ) ) ) );
+        return array_values( array_unique( array_filter( $out, 'strlen' ) ) );
+    }
+
     /** The "Return to list" button. */
     private function back(): string { return '<a class="btn-secondary" href="' . esc_url( $this->self ) . '">Return to list</a>'; }
     /** This page's address with the given query arguments, escaped for an attribute. */
     private function url( array $args ): string { return esc_url( add_query_arg( $args, $this->self ) ); }
+
+    /** The account's "First Last" name; falls back to display_name when both name fields are empty. */
+    private static function name( WP_User $u ): string {
+        $n = trim( trim( (string) $u->first_name ) . ' ' . trim( (string) $u->last_name ) );
+        return $n !== '' ? $n : (string) $u->display_name;
+    }
 
     // ── List ──────────────────────────────────────────────────────────────────
 
@@ -92,13 +116,14 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
     private function render_list( string $notice = '' ): void {
         $search  = $this->get_str( 'search' );
         $only_p  = $this->get_str( 'pending' ) === '1';
-        $users   = get_users( [ 'meta_key' => 'home_system', 'meta_value' => $this->home, 'orderby' => 'display_name', 'order' => 'ASC', 'number' => -1 ] );
+        $users   = get_users( [ 'meta_key' => 'home_system', 'meta_value' => $this->home, 'number' => -1 ] );
+        usort( $users, static fn( WP_User $a, WP_User $b ) => strcasecmp( $a->last_name . ' ' . $a->first_name . ' ' . self::name( $a ), $b->last_name . ' ' . $b->first_name . ' ' . self::name( $b ) ) );
         $pending = array_values( array_filter( $users, static fn( WP_User $u ) => SEAL_Module_UserApproval::is_pending( (int) $u->ID ) ) );
         if ( $only_p ) { $users = $pending; }
         if ( $search !== '' ) {
             $needle = strtolower( $search );
             $users  = array_values( array_filter( $users, static function ( WP_User $u ) use ( $needle ) {
-                $hay = strtolower( implode( ' ', [ $u->display_name, $u->user_email, get_user_meta( $u->ID, 'institution', true ), get_user_meta( $u->ID, 'address_loc_code', true ) ] ) );
+                $hay = strtolower( implode( ' ', [ self::name( $u ), $u->display_name, $u->user_email, get_user_meta( $u->ID, 'institution', true ), get_user_meta( $u->ID, 'address_loc_code', true ) ] ) );
                 return strpos( $hay, $needle ) !== false;
             } ) );
         }
@@ -135,15 +160,15 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
                 $is_p = SEAL_Module_UserApproval::is_pending( (int) $u->ID );
                 $sec  = SEAL_Functions::account_security( $u, $this->editable( $u ) ); ?>
                 <tr>
-                    <td><strong><?php echo esc_html( $u->display_name ); ?></strong><?php if ( $is_p ) { echo ' <span class="status-badge">Pending approval</span>'; } ?><br>
+                    <td><strong><?php echo esc_html( self::name( $u ) ); ?></strong><?php if ( $is_p ) { echo ' <span class="status-badge">Pending approval</span>'; } ?><br>
                         <a href="mailto:<?php echo esc_attr( $u->user_email ); ?>" class="seal-acct-email"><?php echo esc_html( $u->user_email ); ?></a></td>
                     <td><?php echo esc_html( (string) get_user_meta( $u->ID, 'institution', true ) ); ?><br><small><?php echo esc_html( strtoupper( (string) get_user_meta( $u->ID, 'address_loc_code', true ) ) ); ?></small></td>
                     <td><?php echo esc_html( $role ?: implode( ', ', (array) $u->roles ) ); ?></td>
                     <td class="seal-acct-sec"><span><span class="seal-acct-lbl">Password</span> <?php echo $sec['pw']; ?></span><span><span class="seal-acct-lbl">2FA</span> <?php echo $sec['tfa']; ?></span></td>
                     <td><?php if ( $is_p && $this->editable( $u ) ) { echo SEAL_Module_UserApproval::buttons( $u, $this->self ); } ?>
                     <?php if ( $this->editable( $u ) ) : ?>
-                        <a class="btn-secondary" href="<?php echo $this->url( [ 'action' => 'edit', 'uid' => $u->ID ] ); ?>">Edit<span class="seal-sr-only"> <?php echo esc_html( $u->display_name ); ?></span></a>
-                        <a class="seal-acct-hist" href="<?php echo $this->url( [ 'action' => 'history', 'uid' => $u->ID ] ); ?>">History<span class="seal-sr-only"> of <?php echo esc_html( $u->display_name ); ?></span></a>
+                        <a class="btn-secondary" href="<?php echo $this->url( [ 'action' => 'edit', 'uid' => $u->ID ] ); ?>">Edit<span class="seal-sr-only"> <?php echo esc_html( self::name( $u ) ); ?></span></a>
+                        <a class="seal-acct-hist" href="<?php echo $this->url( [ 'action' => 'history', 'uid' => $u->ID ] ); ?>">History<span class="seal-sr-only"> of <?php echo esc_html( self::name( $u ) ); ?></span></a>
                     <?php else : ?>&mdash;<?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -164,11 +189,13 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
             if ( ! $u ) { return ''; }
             if ( $k === 'user_email' ) { return $u->user_email; }
             if ( in_array( $k, [ 'first_name', 'last_name' ], true ) ) { return (string) $u->$k; }
+            if ( $k === 'seal_extra_locs' ) { return implode( ',', $this->split_extra_locs( $u->ID )[0] ); }
             return (string) get_user_meta( $u->ID, $k, true );
         };
+        $other_locs = $u ? $this->split_extra_locs( $u->ID )[1] : [];
         ?>
         <div class="adminlib-wrapper LibProfile_Form">
-        <div class="adminlib-header"><h3><?php echo $is_new ? 'Add Library Staff Account' : 'Edit Account: ' . esc_html( $u->display_name ); ?></h3></div>
+        <div class="adminlib-header"><h3><?php echo $is_new ? 'Add Library Staff Account' : 'Edit Account: ' . esc_html( self::name( $u ) ); ?></h3></div>
         <?php if ( $error ) { $this->alert( $error, 'error' ); } ?>
         <form method="post" action="<?php echo esc_url( $this->self ); ?>">
             <?php $this->nonce_field( $is_new ? 'seal_accounts_ls_add' : 'seal_accounts_ls_save_' . $u->ID ); ?>
@@ -190,6 +217,10 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
                 <div class="form-group"><label for="a_loc">LOC Location Code <span aria-hidden="true">*</span></label>
                     <input id="a_loc" type="text" name="address_loc_code" required aria-required="true" value="<?php echo esc_attr( strtoupper( $v( 'address_loc_code' ) ) ); ?>" aria-describedby="a_loc_h">
                     <div class="helper" id="a_loc_h">Must be a library in <?php echo esc_html( SEAL_Functions::system_name( $this->home ) ); ?>. The library name and mailing address come from its library profile.</div></div>
+                <div class="form-group"><label for="a_extra">Additional Managed LOC Codes</label>
+                    <input id="a_extra" type="text" name="seal_extra_locs" value="<?php echo esc_attr( strtoupper( $v( 'seal_extra_locs' ) ) ); ?>" aria-describedby="a_extra_h">
+                    <div class="helper" id="a_extra_h">Comma-separated codes for other libraries in <?php echo esc_html( SEAL_Functions::system_name( $this->home ) ); ?> this person manages, e.g. <code>NHIGS,NWATTJ</code>.<?php
+                        if ( $other_locs ) { echo ' Also manages ' . esc_html( implode( ', ', $other_locs ) ) . ' in other systems (set by an administrator; kept when you save).'; } ?></div></div>
                 <div class="form-group"><label for="a_oclc">OCLC Symbol</label><input id="a_oclc" type="text" name="oclc_symbol" value="<?php echo esc_attr( $v( 'oclc_symbol' ) ); ?>"></div>
               </div>
             </div>
@@ -236,12 +267,21 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
         if ( $f['institution'] === '' ) {
             return [ 'LOC code ' . esc_html( $f['address_loc_code'] ) . ' is not a library in ' . esc_html( SEAL_Functions::system_name( $this->home ) ) . '. Check the <a href="' . esc_url( home_url( '/illdir' ) ) . '">ILL Directory</a>.', $f ];
         }
+        // Additional codes: only libraries in this system may be added here. Codes in other systems that an
+        // administrator already gave this account are kept (they are not shown in the form).
+        $extra = array_values( array_diff( self::parse_locs( $this->post_str( 'seal_extra_locs' ) ), [ $f['address_loc_code'] ] ) );
+        $bad   = array_values( array_filter( $extra, fn ( $c ) => $this->library_in_system( $c ) === '' ) );
+        if ( $bad ) {
+            return [ 'Additional LOC code' . ( count( $bad ) > 1 ? 's ' : ' ' ) . esc_html( implode( ', ', $bad ) ) . ( count( $bad ) > 1 ? ' are not libraries' : ' is not a library' ) . ' in ' . esc_html( SEAL_Functions::system_name( $this->home ) ) . '. Check the <a href="' . esc_url( home_url( '/illdir' ) ) . '">ILL Directory</a>.', $f ];
+        }
+        $kept = array_diff( $this->split_extra_locs( $uid )[1], [ $f['address_loc_code'] ] );
+        $f['seal_extra_locs'] = implode( ',', array_values( array_unique( array_merge( $extra, $kept ) ) ) );
         return [ '', $f ];
     }
 
     /** Saves the edited profile fields; the home system is always set to the editor's own system. */
     private function save_meta( int $uid, array $f ): void {
-        foreach ( [ 'phone', 'alt_email', 'address_loc_code', 'oclc_symbol', 'institution' ] as $k ) { update_user_meta( $uid, $k, $f[ $k ] ); }
+        foreach ( [ 'phone', 'alt_email', 'address_loc_code', 'seal_extra_locs', 'oclc_symbol', 'institution' ] as $k ) { update_user_meta( $uid, $k, $f[ $k ] ); }
         update_user_meta( $uid, 'home_system', $this->home );
     }
 
@@ -302,15 +342,15 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
         if ( ! $u ) { $this->alert( 'That account is not a Library Staff account in your system.', 'error' ); return; }
         $this->verify_nonce( 'seal_decide_' . $u->ID );
         $act = sanitize_key( (string) wp_unslash( $_POST['seal_decide'] ?? '' ) );
-        if ( ! SEAL_Module_UserApproval::decide( (int) $u->ID, $act ) ) { $this->render_list( esc_html( $u->display_name ) . ' is no longer waiting for approval.' ); return; }
-        $this->render_list( esc_html( $u->display_name ) . ( $act === 'approve' ? ' was approved and has been emailed that they can log in.' : "'s registration was denied and they have been emailed." ) );
+        if ( ! SEAL_Module_UserApproval::decide( (int) $u->ID, $act ) ) { $this->render_list( esc_html( self::name( $u ) ) . ' is no longer waiting for approval.' ); return; }
+        $this->render_list( esc_html( self::name( $u ) ) . ( $act === 'approve' ? ' was approved and has been emailed that they can log in.' : "'s registration was denied and they have been emailed." ) );
     }
 
     /** One account's change history: Library Staff accounts in this staff member's own system only. */
     private function render_history(): void {
         $u = $this->target();
         if ( ! $u ) { $this->alert( 'That account is not a Library Staff account in your system.', 'error' ); return; }
-        echo '<div class="adminlib-wrapper"><div class="adminlib-header"><h3>Change history: ' . esc_html( $u->display_name ) . '</h3><div class="actions">' . $this->back() . '</div></div>'
+        echo '<div class="adminlib-wrapper"><div class="adminlib-header"><h3>Change history: ' . esc_html( self::name( $u ) ) . '</h3><div class="actions">' . $this->back() . '</div></div>'
            . '<p>Every recorded change to this account, whoever made it. Changes the person made themselves are marked “own account”. Passwords are never shown. Entries are kept for two years.</p>';
         SEAL_Audit::render( 'users', 200, 'No changes recorded for this account yet.', (int) $u->ID, '', true );
         echo '</div>';
@@ -323,7 +363,7 @@ class SEAL_Page_adminaccounts_ls extends SEAL_Page_Base {
         ?>
         <div class="adminlib-wrapper">
             <div class="adminlib-header"><h3>Delete account?</h3></div>
-            <p>Permanently delete the account for <strong><?php echo esc_html( $u->display_name ); ?></strong> (<?php echo esc_html( $u->user_email ); ?>)? They will no longer be able to log in. Their past requests are kept.</p>
+            <p>Permanently delete the account for <strong><?php echo esc_html( self::name( $u ) ); ?></strong> (<?php echo esc_html( $u->user_email ); ?>)? They will no longer be able to log in. Their past requests are kept.</p>
             <form method="post" action="<?php echo esc_url( $this->self ); ?>">
                 <?php $this->nonce_field( 'seal_accounts_ls_delete_' . $u->ID ); ?>
                 <input type="hidden" name="action" value="delete"><input type="hidden" name="uid" value="<?php echo (int) $u->ID; ?>">
