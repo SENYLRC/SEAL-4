@@ -196,6 +196,13 @@ Canceled requests are left out of every report, so a library that cancels and re
 The **alias** is what the request page uses to find a library from a catalog holding. If a library's copies never show
 up on the request page, check its alias first. The **Missing alias** filter finds libraries without one.
 
+### The public directory
+
+`/illdir`: every participating library, its system and LOC code. Anyone can open it. Phone numbers and ILL emails are
+shown only to signed-in staff.
+
+![Directory of participating libraries](screenshots/ill-directory.png)
+
 ### Your own library's profile
 
 `/libprofile`: library staff keep their own library's details up to date.
@@ -219,5 +226,13 @@ up on the request page, check its alias first. The **Missing alias** filter find
 | Library System Staff | All of the above, plus requests, libraries, accounts and statistics for **their own system** (`-ls` pages) |
 | ILL Administrator | All requests, libraries and statistics; ILL settings, Org Rules, user accounts |
 | Administrator | Everything, including Database settings, security and the database check |
+
+### When the ILL database can't be reached
+
+If the ILL pages show an error instead of requests, an administrator should open **ILL → Database**. After Save, the
+screen says whether the plugin can reach the ILL database, and if not, why: MySQL's own message, a saved password that
+can't be decrypted (enter it again and save), or a missing certificate file.
+
+![Database settings, connection error](screenshots/database-connection-error.png)
 
 The directory (`/illdir`) is public, but phone numbers and ILL emails are shown only to signed-in staff.

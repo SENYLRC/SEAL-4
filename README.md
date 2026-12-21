@@ -14,74 +14,30 @@ This plugin converts the standalone SEAL (Southeastern Access to Libraries) PHP 
 
 ## Screenshots
 
-Made with test data for a made-up "Town Library Council". The full tour, with what every button does, is in
-**[docs/USER-GUIDE.md](docs/USER-GUIDE.md)**. Setting up the request page's matching rules is explained step by step in
-**[docs/ORG-RULES-WALKTHROUGH.md](docs/ORG-RULES-WALKTHROUGH.md)**.
+Made with test data for a made-up "Town Library Council".
 
-### Requesting an item
-
-The request page lists every library that holds the item and can lend it, worked out from the catalog holdings and the
-Org Rules. Libraries that can't be asked right now are listed with the reason:
+**The request page** lists every library that holds the item and can lend it, worked out from the catalog holdings and
+the Org Rules:
 
 ![The request form](docs/screenshots/request-form.png)
 
-Administrators can add `&ill_debug=1` to see how every holding was matched to a library, and why it was offered,
-greyed out or hidden:
-
-![How each holding was handled](docs/screenshots/request-holdings-check.png)
-
-### Managing requests
-
-**Requests Sent** (what your library borrowed) and **Requests Received** (what others asked you to lend), with the
-next step for each request as a button:
-
-![Requests Sent](docs/screenshots/requests-sent.png)
+**Requests Received**: requests from other libraries, with the next step for each one as a button:
 
 ![Requests Received](docs/screenshots/requests-received.png)
 
-The lender's answer, from the email link or the Yes / No buttons:
-
-![Respond to a request](docs/screenshots/respond-to-request.png)
-
-ILL administrators see and search every request in the consortium, and can resend or delete one:
-
-![All Requests](docs/screenshots/all-requests.png)
-
-### Statistics
-
-![Borrowing statistics for one library](docs/screenshots/library-statistics.png)
-
-![Statistics for the whole consortium](docs/screenshots/system-statistics.png)
-
-### Library management
-
-![Manage Libraries](docs/screenshots/manage-libraries.png)
-
-![Library Profile](docs/screenshots/library-profile.png)
-
-**Directory of participating libraries** (public page; phone numbers and ILL emails only for signed-in staff):
-
-![Directory of participating libraries](docs/screenshots/ill-directory.png)
-
-### Settings
-
-**Org Rules**: library systems, couriers and how catalog holdings are matched to libraries:
-
-![Org Rules: systems and couriers](docs/screenshots/org-rules-systems.png)
+**Org Rules** decide how catalog holdings are matched to libraries:
 
 ![Org Rules: catalogs and matching rules](docs/screenshots/org-rules-matching.png)
 
-**Settings → Database**: after Save, the screen says whether the plugin can reach the ILL database…
+**More screenshots and how to use each screen:**
 
-![Database settings, connected](docs/screenshots/database-settings.png)
+- **[User guide](docs/USER-GUIDE.md)**: requesting an item, requests sent and received, answering a request, managing
+  all requests, statistics, managing libraries.
+- **[Org Rules walkthrough](docs/ORG-RULES-WALKTHROUGH.md)**: setting up the matching rules for a consortium step by
+  step, with an [example file](docs/examples/org-rules-example.json) to import.
+- **[Org Rules reference](docs/ORG-RULES.md)**: every list and column.
 
-…and if not, why (MySQL's own message, a password that can't be decrypted, a missing certificate file):
-
-![Database settings, connection error](docs/screenshots/database-connection-error.png)
-
-**Database check**: compares the server and the ILL database with what this version needs, with the SQL for each fix:
-
-![Database check](docs/screenshots/database-check.png)
+The Database settings screen and the Database check are shown under [Configuration](#configuration).
 
 ---
 
@@ -112,6 +68,17 @@ All settings live in the **ILL → Settings** menu. Nothing is stored in flat `.
 | Admin Email | Alert address for DB/API failures | — |
 | From Address | Outbound email `From:` | `donotreply@library.org` |
 | From Name | Outbound email `From:` name | *(System Short Name)* |
+
+
+**Settings → Database**: after Save, the screen says whether the plugin can reach the ILL database, and if not, why
+(MySQL's own message, a password that can't be decrypted, a missing certificate file):
+
+![Database settings, connected](docs/screenshots/database-settings.png)
+
+**Database check** (bottom of the same screen) compares the server and the ILL database with what this version needs,
+with the SQL for each fix:
+
+![Database check](docs/screenshots/database-check.png)
 
 ---
 
