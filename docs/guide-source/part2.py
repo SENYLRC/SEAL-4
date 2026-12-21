@@ -101,6 +101,12 @@ def build(g):
         ["Z39.50 Gateway URL", "Base address of the catalog record service used by the request page."],
         ["MySQL TLS / SSL", "Require an encrypted connection, with CA, client certificate and key paths for verified or mutual TLS."],
     ], [2.2, 4.3])
+    g.p("At the top, the screen tries the ILL database with the saved settings every time it opens, so right after **Save Database** "
+        "it says whether the new settings work: **Connected to** the database (and whether the connection is encrypted), or **Can't "
+        "connect**, with MySQL's own reason (for example *Access denied* for a wrong password or a user without rights on that database). "
+        "It also says when the saved password can't be decrypted, which happens after the WordPress secret keys in `wp-config.php` were "
+        "changed, or the site was copied to a new one with different keys: enter the password again and save. A certificate file that is "
+        "missing or unreadable is named too.")
     g.h3("ILLiad API keys")
     g.p("Below the form, this screen shows whether ILLiad libraries' API keys are encrypted: whether the encryption key is set, how many keys "
         "are stored, encrypted or still in plain text, and whether the database column is wide enough. **Encrypt plain-text keys** encrypts "

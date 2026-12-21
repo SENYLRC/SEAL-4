@@ -60,6 +60,7 @@ class SEAL_DB {
         if ( str_contains( $sql, 'participant' ) ) { return new FakeResult( [ [ 'n' => 3 ] ] ); }
         if ( str_contains( $sql, 'CHAR_LENGTH(`ill_email`)' ) ) { return new FakeResult( [ [ 'n' => 2 ] ] ); }
         if ( str_contains( $sql, 'MAX(CHAR_LENGTH(`system`))' ) ) { return new FakeResult( [ [ 'n' => 4 ] ] ); }
+        if ( str_starts_with( $sql, 'SELECT DISTINCT' ) ) { return new FakeResult( [] ); }   // codes with stray spaces / line breaks: none
         if ( str_contains( $sql, 'LEFT JOIN' ) ) { return new FakeResult( [ [ 'l' => 'OLDLIB' ] ] ); }
         fwrite( STDERR, "unexpected query: $sql\n" );
         return false;
@@ -69,6 +70,9 @@ class SEAL_Rota { public static function active(): bool { return true; } }
 $GLOBALS['dump'] = $dump; $GLOBALS['strict'] = $strict;
 
 require dirname( __DIR__ ) . '/includes/class-seal-db-schema.php';
+require dirname( __DIR__ ) . '/includes/class-seal-system-check.php';   // render_db_check() lists the server checks first
+function get_bloginfo( $k ) { return '6.8.1'; }
+function has_action( ...$a ) { return false; } function has_filter( ...$a ) { return false; }
 require dirname( __DIR__ ) . '/admin/class-seal-admin.php';
 
 ob_start();

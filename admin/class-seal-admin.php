@@ -626,7 +626,38 @@ class SEAL_Admin {
     /** ILL → Import Users (SEAL_Import_Users). */
     public static function render_import(): void { SEAL_Import_Users::render_page(); }
     /** Settings screen: prints the Database tab (fields registered in reg_database()) through tab(). */
-    public static function render_database(): void { self::tab('database','🗄️ Database &amp; Tables','Save Database','DB credentials are stored encrypted in <code>wp_options</code> (libsodium AEAD or AES-256-GCM keyed from your WordPress secret keys).','warning', static function () { self::render_illiad_keys(); self::render_db_check(); } ); }
+    public static function render_database(): void { self::tab('database','🗄️ Database &amp; Tables','Save Database','DB credentials are stored encrypted in <code>wp_options</code> (libsodium AEAD or AES-256-GCM keyed from your WordPress secret keys).','warning', static function () {
+            // Neither section may stop the page: without a connection they used to end it halfway, hiding the Database check.
+            try { self::render_illiad_keys(); } catch ( \Throwable $e ) { echo '<p><em>The ILLiad key counts need a working ILL database connection (see the top of this page).</em></p>'; }
+            try { self::render_db_check(); } catch ( \Throwable $e ) { echo '<div class="notice notice-error inline"><p>The database check could not finish: ' . esc_html( $e->getMessage() ) . '</p></div>'; }
+        }, [ __CLASS__, 'render_db_status' ] ); }
+
+    /**
+     * Top of the Database screen: tries the ILL database with the saved settings and says whether it worked, and if not,
+     * why (MySQL's own message, plus a missing certificate file or a password that can't be decrypted). Shown on every
+     * visit, so the page reloaded by Save says at once whether the new settings connect.
+     */
+    public static function render_db_status(): void {
+        $name = (string) seal_config( 'db_name' ); $host = (string) ( seal_config( 'db_host' ) ?: 'localhost' );
+        $saved = ! empty( $_GET['settings-updated'] ) ? 'Saved. ' : '';
+        if ( $name === '' || seal_config( 'db_user' ) === '' ) {
+            echo '<div class="notice notice-warning inline" style="max-width:740px"><p>' . $saved . 'The ILL database is not set up yet: fill in DB Host, DB Username, DB Name and DB Password below and save.</p></div>';
+            return;
+        }
+        SEAL_DB::close();   // test the settings as saved now, not a connection opened earlier in this request
+        try {
+            $db  = SEAL_DB::get();
+            $res = $db->query( "SHOW STATUS LIKE 'Ssl_cipher'" );
+            $row = $res ? $res->fetch_assoc() : null;
+            $cipher = (string) ( $row['Value'] ?? '' );
+            echo '<div class="notice notice-success inline" style="max-width:740px"><p>' . $saved . '✅ Connected to <strong>' . esc_html( $name ) . '</strong> on <code>' . esc_html( $host ) . '</code>'
+               . ( $cipher !== '' ? ', encrypted (' . esc_html( $cipher ) . ').' : ', <strong>not encrypted</strong>.' ) . '</p></div>';
+        } catch ( \Throwable $e ) {
+            $why = SEAL_DB::connect_problem() ?: $e->getMessage();
+            echo '<div class="notice notice-error inline" style="max-width:740px"><p>' . $saved . '❌ <strong>Can\'t connect to the ILL database</strong> <strong>' . esc_html( $name ) . '</strong> on <code>' . esc_html( $host ) . '</code>.</p>'
+               . '<p>' . esc_html( $why ) . '</p><p>The ILL pages won\'t work until this is fixed. Check the host, user name, database name and password (the user needs rights on this database), and the TLS settings below.</p></div>';
+        }
+    }
 
     /**
      * Below the Database form: the state of the ILLiad API keys (SEAL_Secret) — encryption key present, how many keys are
@@ -785,7 +816,7 @@ class SEAL_Admin {
      * Shared frame for a settings screen: heading, optional notice, the options.php form with its sections and
      * Save button, and an optional $after callback for extra content below the form.
      */
-    private static function tab(string $tab,string $title,string $btn,string $notice='',string $notice_type='info', ?callable $after=null): void {
+    private static function tab(string $tab,string $title,string $btn,string $notice='',string $notice_type='info', ?callable $after=null, ?callable $before=null): void {
         if (!current_user_can('manage_options')) { return; }
         $sys = esc_html(seal_config('system_name'));
         ?>
@@ -796,6 +827,7 @@ class SEAL_Admin {
                 <p><?php echo wp_kses($notice,['code'=>[],'em'=>[],'strong'=>[]]); ?></p>
             </div>
             <?php endif; ?>
+            <?php if ( $before ) { $before(); } ?>
             <form action="options.php" method="post" style="max-width:<?php echo in_array( $tab, [ 'rules', 'cron' ], true ) ? '1120' : ( $tab === 'subjects' ? '960' : '740' ); ?>px;">
                 <?php settings_fields(self::GROUPS[$tab]); do_settings_sections(self::PAGES[$tab]); submit_button($btn); ?>
             </form>

@@ -37,6 +37,10 @@ class SEAL_DB {
     public static string $sealLIB           = '';
     public static string $sealILLiadMapping = '';
 
+    /** Why the last connection attempt failed, in words for an administrator ('' when it worked). */
+    private static string $connect_problem = '';
+    public static function connect_problem(): string { return self::$connect_problem; }
+
     // ── Connection ────────────────────────────────────────────────────────────
 
     /**
@@ -57,9 +61,15 @@ class SEAL_DB {
             self::$conn = null;
         }
 
+        self::$connect_problem = '';
+        $notes   = [];
         $host    = seal_config( 'db_host' ) ?: 'localhost';
         $user    = seal_config( 'db_user' );
-        $pass    = self::decrypt_pass( seal_config( 'db_pass' ) );
+        $stored  = seal_config( 'db_pass' );
+        $pass    = self::decrypt_pass( $stored );
+        if ( $stored !== '' && $pass === '' ) {
+            $notes[] = 'The saved password can\'t be decrypted (the WordPress secret keys in wp-config.php are not the ones it was saved with). Enter the password again and save.';
+        }
         $dbname  = seal_config( 'db_name' );
         $ssl_ca  = seal_config( 'db_ssl_ca' );
         $ssl_cert= seal_config( 'db_ssl_cert' );
@@ -78,6 +88,7 @@ class SEAL_DB {
         foreach ( [ 'CA certificate' => &$ssl_ca, 'client certificate' => &$ssl_cert, 'client key' => &$ssl_key ] as $label => &$path ) {
             if ( $path && ! is_readable( $path ) ) {
                 error_log( "ILL_DB: configured {$label} not found or not readable: {$path} — ignoring it." );
+                $notes[] = "The {$label} file {$path} is missing or the web server can't read it.";
                 $path = '';
             }
         }
@@ -111,18 +122,20 @@ class SEAL_DB {
             }
         }
 
-        $connected = @$conn->real_connect( $host, $user, $pass, $dbname, 0, '', $flags );
+        $connected = self::try_connect( $conn, $host, $user, $pass, $dbname, $flags );
 
         // If TLS was *preferred* (not enforced) and the SSL handshake is what
         // failed, retry once without SSL rather than taking the site down.
         if ( ( ! $connected || $conn->connect_errno ) && $use_ssl && ! $enforce ) {
             error_log( 'ILL_DB: TLS connection to ' . $host . ' failed (' . $conn->connect_error . ') — retrying without SSL. Enable "Require Encrypted Connection" to forbid this fallback.' );
             $conn = mysqli_init();
-            $connected = $conn && @$conn->real_connect( $host, $user, $pass, $dbname, 0, '', 0 );
+            $connected = $conn && self::try_connect( $conn, $host, $user, $pass, $dbname, 0 );
         }
 
         if ( ! $connected || $conn->connect_errno ) {
-            error_log( 'ILL_DB connect failed (host: ' . $host . '): ' . $conn->connect_error );
+            $why = $conn ? ( self::$try_error !== '' ? self::$try_error : (string) $conn->connect_error ) : 'mysqli_init() failed';
+            error_log( 'ILL_DB connect failed (host: ' . $host . '): ' . $why );
+            self::$connect_problem = trim( 'MySQL said: ' . $why . ' ' . implode( ' ', $notes ) );
             throw new RuntimeException( seal_config( 'system_name' ) . ' database unavailable. Please contact the site administrator.' );
         }
 
@@ -134,6 +147,7 @@ class SEAL_DB {
             if ( empty( $cipher ) ) {
                 $conn->close();
                 error_log( 'ILL_DB: TLS enforcement is on but connection is not encrypted.' );
+                self::$connect_problem = trim( '"Require Encrypted Connection" is on, but the connection is not encrypted. ' . implode( ' ', $notes ) );
                 throw new RuntimeException( seal_config( 'system_name' ) . ' database: encrypted connection required but not available.' );
             }
         }
@@ -144,6 +158,28 @@ class SEAL_DB {
         self::load_tables();
 
         return self::$conn;
+    }
+
+    /** The error from the last try_connect() ('' when it connected). */
+    private static string $try_error = '';
+
+    /**
+     * real_connect() that never throws: with mysqli_report() set to strict (PHP 8.1+ default, if WordPress has not
+     * turned it off) a failed connect throws mysqli_sql_exception instead of returning false.
+     */
+    private static function try_connect( mysqli $conn, string $host, string $user, string $pass, string $dbname, int $flags ): bool {
+        self::$try_error = '';
+        try {
+            $ok = @$conn->real_connect( $host, $user, $pass, $dbname, 0, '', $flags );
+        } catch ( \mysqli_sql_exception $e ) {
+            self::$try_error = $e->getMessage();
+            return false;
+        }
+        if ( ! $ok || $conn->connect_errno ) {
+            self::$try_error = (string) $conn->connect_error;
+            return false;
+        }
+        return true;
     }
 
     /**

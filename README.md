@@ -1,6 +1,6 @@
 # ILL System — WordPress Plugin
 
-**Version:** 3.20.1  
+**Version:** 3.20.2  
 **Author:** SENYLRC Systems Department  
 **Source:** https://github.com/SENYLRC/SEAL-4 (successor to [SEAL-3](https://github.com/SENYLRC/SEAL-3))  
 
@@ -9,6 +9,28 @@
 ## Overview
 
 This plugin converts the standalone SEAL (Southeastern Access to Libraries) PHP codebase into a **secure, fully integrated WordPress plugin**. Every page is now served through WordPress's routing system, theme, authentication, and escaping APIs.
+
+---
+
+## Screenshots
+
+Made with test data for a made-up "Town Library Council".
+
+**Directory of participating libraries** (public page; phone numbers and ILL emails only for signed-in staff):
+
+![Directory of participating libraries](docs/screenshots/ill-directory.png)
+
+**Settings → Database**: after Save, the screen says whether the plugin can reach the ILL database…
+
+![Database settings, connected](docs/screenshots/database-settings.png)
+
+…and if not, why (MySQL's own message, a password that can't be decrypted, a missing certificate file):
+
+![Database settings, connection error](docs/screenshots/database-connection-error.png)
+
+**Database check**: compares the server and the ILL database with what this version needs, with the SQL for each fix:
+
+![Database check](docs/screenshots/database-check.png)
 
 ---
 
