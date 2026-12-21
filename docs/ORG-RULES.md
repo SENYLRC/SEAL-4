@@ -1,5 +1,8 @@
 # Org Rules guide
 
+> New to Org Rules? Start with **[ORG-RULES-WALKTHROUGH.md](ORG-RULES-WALKTHROUGH.md)**: a consortium set up from scratch, step
+> by step, with screenshots and an example file to import. This page is the reference for every list.
+
 Org Rules (**ILL → Org Rules** in the WordPress admin) hold everything that differs from one organization to the next: your library systems, couriers, which catalog software each library uses, how a copy in a catalog is matched to a participating library, and which item types each library will lend. They replace the hard-coded lists in the original `cdlc_function.php` / `seal_function.php`.
 
 Every install keeps its **own** rules: nothing is pre-filled for a new site, and there are no presets. Until you fill in **Item types**, item types are not checked at all (every library is offered for every type). To copy a finished set of rules from one site to another (for example from the test site to the live site) use **Move these rules to another site** at the bottom of the page.

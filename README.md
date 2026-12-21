@@ -1,6 +1,6 @@
 # ILL System — WordPress Plugin
 
-**Version:** 3.20.2  
+**Version:** 3.20.3  
 **Author:** SENYLRC Systems Department  
 **Source:** https://github.com/SENYLRC/SEAL-4 (successor to [SEAL-3](https://github.com/SENYLRC/SEAL-3))  
 
@@ -14,11 +14,62 @@ This plugin converts the standalone SEAL (Southeastern Access to Libraries) PHP 
 
 ## Screenshots
 
-Made with test data for a made-up "Town Library Council".
+Made with test data for a made-up "Town Library Council". The full tour, with what every button does, is in
+**[docs/USER-GUIDE.md](docs/USER-GUIDE.md)**. Setting up the request page's matching rules is explained step by step in
+**[docs/ORG-RULES-WALKTHROUGH.md](docs/ORG-RULES-WALKTHROUGH.md)**.
+
+### Requesting an item
+
+The request page lists every library that holds the item and can lend it, worked out from the catalog holdings and the
+Org Rules. Libraries that can't be asked right now are listed with the reason:
+
+![The request form](docs/screenshots/request-form.png)
+
+Administrators can add `&ill_debug=1` to see how every holding was matched to a library, and why it was offered,
+greyed out or hidden:
+
+![How each holding was handled](docs/screenshots/request-holdings-check.png)
+
+### Managing requests
+
+**Requests Sent** (what your library borrowed) and **Requests Received** (what others asked you to lend), with the
+next step for each request as a button:
+
+![Requests Sent](docs/screenshots/requests-sent.png)
+
+![Requests Received](docs/screenshots/requests-received.png)
+
+The lender's answer, from the email link or the Yes / No buttons:
+
+![Respond to a request](docs/screenshots/respond-to-request.png)
+
+ILL administrators see and search every request in the consortium, and can resend or delete one:
+
+![All Requests](docs/screenshots/all-requests.png)
+
+### Statistics
+
+![Borrowing statistics for one library](docs/screenshots/library-statistics.png)
+
+![Statistics for the whole consortium](docs/screenshots/system-statistics.png)
+
+### Library management
+
+![Manage Libraries](docs/screenshots/manage-libraries.png)
+
+![Library Profile](docs/screenshots/library-profile.png)
 
 **Directory of participating libraries** (public page; phone numbers and ILL emails only for signed-in staff):
 
 ![Directory of participating libraries](docs/screenshots/ill-directory.png)
+
+### Settings
+
+**Org Rules**: library systems, couriers and how catalog holdings are matched to libraries:
+
+![Org Rules: systems and couriers](docs/screenshots/org-rules-systems.png)
+
+![Org Rules: catalogs and matching rules](docs/screenshots/org-rules-matching.png)
 
 **Settings → Database**: after Save, the screen says whether the plugin can reach the ILL database…
 

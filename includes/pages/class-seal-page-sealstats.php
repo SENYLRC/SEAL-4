@@ -136,7 +136,7 @@ class SEAL_Page_sealstats extends SEAL_Page_Base {
         $scope = '';
         if ( self::REPORTS[ $key ][2] === 'system' )  { $scope = $pick === '' ? 'all systems' : SEAL_Functions::system_name( $pick ); }
         if ( self::REPORTS[ $key ][2] === 'library' ) { $scope = $libs[ $pick ] ?? ''; if ( $pick === '' ) { echo '<p>Please choose a library first.</p>'; return; } }
-        echo '<h4>' . esc_html( $title . ( $scope !== '' ? ' &mdash; ' : '' ) ) . esc_html( $scope ) . '</h4>';
+        echo '<h4>' . esc_html( $title ) . ( $scope !== '' ? ' &mdash; ' . esc_html( $scope ) : '' ) . '</h4>';
         echo '<p class="seal-ss-note">' . esc_html( $sd ) . ' to ' . esc_html( $ed ) . '</p>';
 
         switch ( $key ) {
