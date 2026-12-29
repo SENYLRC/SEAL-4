@@ -58,19 +58,37 @@ class SEAL_Rota {
     }
 
     /**
+     * One entry per library, in the order given. The request page lists every copy on offer, so a library
+     * with ten copies appears ten times; trying it again after it said no would waste a fallback step.
+     * The first copy listed is kept; entries without a LOC code are dropped.
+     *
+     * @param array $candidates rows with a 'loc' key
+     */
+    public static function unique_libraries( array $candidates ): array {
+        $seen = [];
+        foreach ( $candidates as $c ) {
+            $loc = strtoupper( trim( (string) ( $c['loc'] ?? '' ) ) );
+            if ( $loc !== '' ) { $seen[ $loc ] ??= $c; }
+        }
+        return array_values( $seen );
+    }
+
+    /**
      * Build the fallback queue for one request, given the ranked list of everything else on offer
      * (the library the borrower just chose already removed) and, optionally, which of those the
      * borrower explicitly picked as backups.
      *
      * If the borrower picked any valid backups, those are used (in the page's ranked order, not
      * necessarily the order they were checked). Otherwise the next libraries in ranked order are
-     * used automatically. Either way the result never exceeds the configured chain length.
+     * used automatically. Either way each library is queued once and the result never exceeds the
+     * configured chain length.
      *
      * @param array    $remaining   ranked candidates {loc,avail,call,alias}, destination already removed
      * @param string[] $picked_locs LOC codes the borrower checked, if any (unvalidated — filtered here)
      */
     public static function build_queue( array $remaining, array $picked_locs = [] ): array {
-        $slots = max( 0, self::chain_max() - 1 );
+        $slots     = max( 0, self::chain_max() - 1 );
+        $remaining = self::unique_libraries( $remaining );
         if ( $slots === 0 || ! $remaining ) { return []; }
 
         $picked_locs = array_unique( array_map( 'strtoupper', $picked_locs ) );

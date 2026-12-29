@@ -109,7 +109,7 @@ t('selects both never-reminded (0) and reminded (2) requests', has($r['sql'], "I
 echo "=== expire.php (rota: advance instead of expiring) ===\n";
 $rotaRow = [
   'illNUB'=>'R-1','status'=>'active','hop'=>1,
-  'hop_started'=>date('Y-m-d H:i:s', strtotime('-12 days')),
+  'hop_started'=>date('Y-m-d H:i:s', strtotime('-25 days')),
   'queue'=>json_encode([['loc'=>'LIBB','avail'=>'Available','call'=>'PS3 .G7','alias'=>'Main Branch']]),
   'history'=>json_encode([['loc'=>'LIBA','name'=>'Lender A Library','sent'=>date('Y-m-d H:i:s', strtotime('-12 days')),'outcome'=>null,'outcome_at'=>null,'note'=>'']]),
 ];
@@ -130,7 +130,7 @@ t('borrower is told it moved to the new lender', has($r['mails'], 'To: patron@te
 echo "=== expire.php (rota: queue exhausted, falls through to expire) ===\n";
 $rotaRowEmpty = [
   'illNUB'=>'R-2','status'=>'active','hop'=>2,
-  'hop_started'=>date('Y-m-d H:i:s', strtotime('-12 days')),
+  'hop_started'=>date('Y-m-d H:i:s', strtotime('-25 days')),
   'queue'=>'[]',
   'history'=>json_encode([
     ['loc'=>'LIBA','name'=>'Lender A Library','sent'=>date('Y-m-d H:i:s', strtotime('-20 days')),'outcome'=>'declined','outcome_at'=>date('Y-m-d H:i:s', strtotime('-12 days')),'note'=>'In Use'],

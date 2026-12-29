@@ -1,6 +1,6 @@
 # ILL System — WordPress Plugin
 
-**Version:** 3.20.3  
+**Version:** 3.20.4  
 **Author:** SENYLRC Systems Department  
 **Source:** https://github.com/SENYLRC/SEAL-4 (successor to [SEAL-3](https://github.com/SENYLRC/SEAL-3))  
 
@@ -36,6 +36,7 @@ the Org Rules:
 - **[Org Rules walkthrough](docs/ORG-RULES-WALKTHROUGH.md)**: setting up the matching rules for a consortium step by
   step, with an [example file](docs/examples/org-rules-example.json) to import.
 - **[Org Rules reference](docs/ORG-RULES.md)**: every list and column.
+- **[Public Requests](docs/PUBLIC-REQUESTS.md)**: the "Request a Book" form for patrons, its settings screen, and who gets the requests.
 
 The Database settings screen and the Database check are shown under [Configuration](#configuration).
 
@@ -242,6 +243,8 @@ The `aria-label` on the search box uses the configured System Name
 
 
 ## Public Book Requests ("Request a Book")
+
+Full guide with screenshots: [docs/PUBLIC-REQUESTS.md](docs/PUBLIC-REQUESTS.md).
 
 A form that anyone can use **without logging in** to ask for a book. Turn on **Public Book Requests** under
 **ILL → Modules** (off by default), then put this shortcode on any WordPress page:

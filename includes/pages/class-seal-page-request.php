@@ -137,6 +137,12 @@ class SEAL_Page_Request extends SEAL_Page_Base {
     // Form output
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** "Library name (CODE)" for the profile list; just the code when no library in the directory has it. */
+    private function loc_label( string $loc ): string {
+        $p = $loc === $this->selected_loc ? $this->profile : SEAL_Functions::fetch_lib_profile( $loc );
+        return ! empty( $p['ok'] ) && $p['Name'] !== '' ? $p['Name'] . " ($loc)" : $loc;
+    }
+
     /**
      * The request form: the item, the libraries that can lend it (render_library_list()), the Automatic
      * Fallback picker, need-by date, notes and article fields.
@@ -168,13 +174,9 @@ class SEAL_Page_Request extends SEAL_Page_Base {
                     <div class="form-group seal-req-profile">
                         <label for="requester_loc_select">Use library profile</label>
                         <select id="requester_loc_select" name="requester_loc_select" aria-describedby="requester_loc_help">
-                            <?php foreach ( $this->all_locs as $lc ):
-                                $label = ( $lc === $this->selected_loc )
-                                    ? esc_html( $this->field_institution . " ($lc)" )
-                                    : esc_html( $lc );
-                            ?>
+                            <?php foreach ( $this->all_locs as $lc ): ?>
                             <option value="<?php echo esc_attr( $lc ); ?>"
-                                <?php selected( $lc, $this->selected_loc ); ?>><?php echo $label; ?></option>
+                                <?php selected( $lc, $this->selected_loc ); ?>><?php echo esc_html( $this->loc_label( $lc ) ); ?></option>
                             <?php endforeach; ?>
                         </select>
                         <button type="submit" name="switch_profile" value="1" class="btn-secondary" formnovalidate>Use this profile</button>
@@ -459,13 +461,14 @@ class SEAL_Page_Request extends SEAL_Page_Base {
             }
         }
 
-        $rota_active  = SEAL_Rota::active() && count( $offers ) > 1;
+        $rota_libs    = SEAL_Rota::active() ? SEAL_Rota::unique_libraries( $offers ) : [];   // one per library, not per copy
+        $rota_active  = count( $rota_libs ) > 1;
         $rota_picks   = max( 0, SEAL_Rota::chain_max() - 1 ); // slots left after the borrower's own pick
 
         if ( $rota_active ) {
             $rota_list = array_map(
                 static fn( array $o ): array => [ 'loc' => $o['loc'], 'avail' => $o['avail'], 'call' => $o['call'], 'alias' => $o['alias'] ],
-                $offers
+                $rota_libs
             );
             $plural = $rota_picks === 1 ? 'library' : 'libraries';
             echo '<div class="seal-single seal-rota-opt">'
@@ -484,6 +487,7 @@ class SEAL_Page_Request extends SEAL_Page_Base {
         }
 
         $n = 0;
+        $rota_shown = [];   // libraries that already have a backup checkbox (one each, on their first copy)
         echo '<div class="seal-lib-list">';
         foreach ( $offers as $o ) {
             $n++;
@@ -500,7 +504,8 @@ class SEAL_Page_Request extends SEAL_Page_Base {
                     <input type="radio" id="libsingle_<?php echo (int) $n; ?>" class="seal-lib-check" name="libdestination[]" value="<?php echo esc_attr( $o['value'] ); ?>" data-loc="<?php echo esc_attr( $o['loc'] ); ?>">
                     <?php echo $label; // escaped above ?>
                 </label>
-                <?php if ( $rota_active && $rota_picks > 0 ) : ?>
+                <?php $loc_key = strtoupper( trim( $o['loc'] ) );
+                if ( $rota_active && $rota_picks > 0 && $loc_key !== '' && ! isset( $rota_shown[ $loc_key ] ) ) : $rota_shown[ $loc_key ] = true; ?>
                 <label class="seal-rota-pick" for="rotapick_<?php echo (int) $n; ?>">
                     <input type="checkbox" id="rotapick_<?php echo (int) $n; ?>" name="rota_picks[]" value="<?php echo esc_attr( $o['loc'] ); ?>">
                     <span>Use <?php echo esc_html( $o['name'] ); ?> as a backup</span>
@@ -670,13 +675,13 @@ class SEAL_Page_Request extends SEAL_Page_Base {
         if ( $rota_enabled ) {
             // Cap the raw string before decoding it — this is the borrower's own browser echoing back
             // what the server rendered, but never decode an unbounded payload just because it's POST.
-            $raw     = substr( (string) wp_unslash( $_POST['rota_candidates'] ?? '[]' ), 0, 8000 );
+            $raw     = substr( (string) wp_unslash( $_POST['rota_candidates'] ?? '[]' ), 0, 65536 );
             $decoded = json_decode( $raw, true );
             if ( is_array( $decoded ) ) {
                 // The full ranked list the page offered — an absolute safety cap only (DoS/size), not
                 // the 3-library chain limit. That limit is enforced below, after the borrower's pick
                 // is removed, whether they hand-picked backups or we fall back to ranked order.
-                foreach ( array_slice( $decoded, 0, 50 ) as $c ) {
+                foreach ( array_slice( SEAL_Rota::unique_libraries( array_filter( $decoded, 'is_array' ) ), 0, 50 ) as $c ) {
                     if ( is_array( $c ) && ! empty( $c['loc'] ) ) {
                         $rota_offered[] = [
                             'loc'   => strtoupper( sanitize_text_field( (string) $c['loc'] ) ),
